@@ -20,7 +20,7 @@ class Settings:
     def __init__(self):
         self.ollama_base_url: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
         self.ollama_model: str = os.getenv("OLLAMA_MODEL", "gemma2:2b")
-        self.ollama_embed_model: str = os.getenv("OLLAMA_EMBED_MODEL", "embeddinggemma")
+        self.ollama_embed_model: str = os.getenv("OLLAMA_EMBED_MODEL", "nomic-embed-text")
         self.ollama_api_key: str = os.getenv("OLLAMA_API_KEY", "")
         self.backend_host: str = os.getenv("BACKEND_HOST", "0.0.0.0")
         self.backend_port: int = int(os.getenv("BACKEND_PORT", "8000"))

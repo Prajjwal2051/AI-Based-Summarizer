@@ -20,7 +20,7 @@ export default function SettingsModal({
 }) {
   const [baseUrl, setBaseUrl] = useState('http://localhost:11434');
   const [model, setModel] = useState(activeModel || 'gemma2:2b');
-  const [embedModel, setEmbedModel] = useState('embeddinggemma');
+  const [embedModel, setEmbedModel] = useState('nomic-embed-text');
   const [availableModels, setAvailableModels] = useState([]);
   const [availableEmbedModels, setAvailableEmbedModels] = useState([]);
   const [isSaving, setIsSaving] = useState(false);
@@ -149,7 +149,7 @@ export default function SettingsModal({
                 <span>Embedding Model</span>
               </label>
               <span className="text-[10px] text-muted-foreground">
-                (Default: embeddinggemma)
+                (Default: nomic-embed-text)
               </span>
             </div>
 
@@ -170,7 +170,7 @@ export default function SettingsModal({
                 type="text"
                 value={embedModel}
                 onChange={(e) => setEmbedModel(e.target.value)}
-                placeholder="e.g. embeddinggemma"
+                placeholder="e.g. nomic-embed-text"
                 required
                 className="h-8 text-xs font-mono"
               />

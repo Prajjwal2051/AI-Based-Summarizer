@@ -1,8 +1,36 @@
 import hashlib
+import ipaddress
+import socket
+from urllib.parse import urlparse, urljoin
 import requests
 from bs4 import BeautifulSoup
 from typing import Dict, Any
 from langchain_core.documents import Document
+
+
+def _validate_public_url(url: str) -> None:
+    """Validate that URL uses http/https and does not resolve to private/internal IPs (SSRF protection)."""
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("Invalid URL: only http and https URLs with a valid hostname are allowed.")
+
+    try:
+        addr_infos = socket.getaddrinfo(parsed.hostname, None)
+    except socket.gaierror as e:
+        raise ValueError(f"Could not resolve hostname '{parsed.hostname}': {e}")
+
+    for info in addr_infos:
+        ip_str = info[4][0].split("%")[0]
+        ip_obj = ipaddress.ip_address(ip_str)
+        if (
+            ip_obj.is_private
+            or ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_multicast
+            or ip_obj.is_reserved
+            or ip_obj.is_unspecified
+        ):
+            raise ValueError(f"Access to internal or non-public network address ({ip_str}) is blocked.")
 
 def scrape_webpage(url: str) -> Dict[str, Any]:
     """
@@ -33,8 +61,21 @@ def scrape_webpage(url: str) -> Dict[str, Any]:
     }
 
     try:
-        response = requests.get(url, headers=headers, timeout=12)
+        current_url = url
+        for _ in range(4):
+            _validate_public_url(current_url)
+            response = requests.get(current_url, headers=headers, timeout=12, allow_redirects=False)
+            if response.is_redirect or response.is_permanent_redirect:
+                location = response.headers.get("Location")
+                if not location:
+                    break
+                current_url = urljoin(current_url, location)
+                continue
+            break
         response.raise_for_status()
+        url = current_url
+    except ValueError:
+        raise
     except requests.exceptions.RequestException as e:
         raise ValueError(f"Failed to fetch website ({url}): {str(e)}")
 
@@ -77,7 +118,7 @@ def scrape_webpage(url: str) -> Dict[str, Any]:
     if not clean_text or len(clean_text) < 50:
         raise ValueError(f"The webpage content at {url} appears to be empty or protected by anti-bot.")
 
-    url_hash = hashlib.md5(url.encode()).hexdigest()[:10]
+    url_hash = hashlib.sha256(url.encode()).hexdigest()[:12]
     source_id = f"website:{url_hash}"
 
     documents = [

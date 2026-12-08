@@ -90,11 +90,11 @@ fi
 # Verify models
 MODELS_JSON=$(curl -s http://localhost:11434/api/tags 2>/dev/null || echo "{}")
 ACTIVE_MODEL=$(grep -E '^OLLAMA_MODEL=' .env 2>/dev/null | cut -d '=' -f2 | tr -d '"' | tr -d "'" || echo "gemma2:2b")
-ACTIVE_EMBED=$(grep -E '^OLLAMA_EMBED_MODEL=' .env 2>/dev/null | cut -d '=' -f2 | tr -d '"' | tr -d "'" || echo "embeddinggemma")
+ACTIVE_EMBED=$(grep -E '^OLLAMA_EMBED_MODEL=' .env 2>/dev/null | cut -d '=' -f2 | tr -d '"' | tr -d "'" || echo "nomic-embed-text")
 
 echo -e "  ${GREEN}✓ Ollama is online!${RESET}"
 echo -e "    ${DIM}• Active Chat LLM:${RESET}    ${BOLD}${MAGENTA}${ACTIVE_MODEL:-gemma2:2b}${RESET}"
-echo -e "    ${DIM}• Active Embedding:${RESET}   ${BOLD}${BLUE}${ACTIVE_EMBED:-embeddinggemma}${RESET}"
+echo -e "    ${DIM}• Active Embedding:${RESET}   ${BOLD}${BLUE}${ACTIVE_EMBED:-nomic-embed-text}${RESET}"
 
 # 4. Frontend Assets Check
 echo ""
