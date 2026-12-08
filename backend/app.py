@@ -1,5 +1,7 @@
+import hashlib
 import json
 import urllib.request
+from urllib.parse import urlparse
 from typing import List, Optional, Dict, Any
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,8 +25,13 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=[
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -107,7 +114,10 @@ def list_models():
 def update_settings(payload: SettingsUpdateRequest):
     updates = {}
     if payload.ollama_base_url:
-        updates["ollama_base_url"] = payload.ollama_base_url.rstrip("/")
+        parsed_url = urlparse(payload.ollama_base_url.strip())
+        if parsed_url.scheme not in ("http", "https") or not parsed_url.netloc:
+            raise HTTPException(status_code=400, detail="Invalid Ollama base URL. Must use http or https.")
+        updates["ollama_base_url"] = payload.ollama_base_url.strip().rstrip("/")
     if payload.ollama_model:
         updates["ollama_model"] = payload.ollama_model
     if payload.ollama_embed_model:
@@ -172,10 +182,15 @@ def ingest_website(payload: URLIngestRequest):
         raise HTTPException(status_code=400, detail=str(e))
 
 
+MAX_PDF_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB
+
+
 @app.post("/api/ingest/pdf")
 def ingest_pdf(file: UploadFile = File(...)):
     try:
-        content = file.file.read()
+        content = file.file.read(MAX_PDF_SIZE_BYTES + 1)
+        if len(content) > MAX_PDF_SIZE_BYTES:
+            raise HTTPException(status_code=413, detail="PDF file exceeds maximum allowed size of 50 MB.")
         parsed_data = extract_pdf_data(content, filename=file.filename or "document.pdf")
         resource = rag_engine.ingest_data(parsed_data)
         return {
@@ -183,6 +198,8 @@ def ingest_pdf(file: UploadFile = File(...)):
             "message": f"Successfully parsed and ingested PDF: {resource['title']}",
             "resource": resource
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -192,8 +209,7 @@ def ingest_text(payload: TextIngestRequest):
     if not payload.content.strip():
         raise HTTPException(status_code=400, detail="Content cannot be empty")
 
-    import hashlib
-    text_hash = hashlib.md5(payload.title.encode() + payload.content[:50].encode()).hexdigest()[:10]
+    text_hash = hashlib.sha256((payload.title + "\0" + payload.content).encode()).hexdigest()[:12]
     source_id = f"text:{text_hash}"
 
     parsed_data = {
